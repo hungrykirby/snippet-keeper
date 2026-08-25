@@ -1,0 +1,10 @@
+name = "snippet-keeper"
+pages_build_output_dir = "dist"
+compatibility_date = "2025-01-01"
+
+# D1 データベースを作成後、database_id を自分の環境の値に置き換えること。
+#   npx wrangler d1 create snippet-keeper
+[[d1_databases]]
+binding = "DB"
+database_name = "snippet-keeper"
+database_id = "REPLACE_WITH_YOUR_DATABASE_ID"

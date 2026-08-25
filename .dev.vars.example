@@ -1,0 +1,13 @@
+# このファイルは設定項目の一覧です。実際の値はリポジトリにコミットしないこと。
+#
+# ローカル開発時: このファイルを .dev.vars にコピーして値を設定する（wrangler が読み込む）。
+# 本番環境: Cloudflare Pages のダッシュボードまたは
+#   npx wrangler pages secret put <NAME> で Secret として設定する。
+
+# 共有パスワードの SHA-256 ハッシュ（小文字16進64文字）。
+# 生成方法: npm run hash-password -- "your-password"
+APP_PASSWORD_HASH=
+
+# セッション Cookie の署名に使うシークレット。
+# 生成方法の例: openssl rand -hex 32
+SESSION_SECRET=
