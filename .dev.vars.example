@@ -4,10 +4,15 @@
 # 本番環境: Cloudflare Pages のダッシュボードまたは
 #   npx wrangler pages secret put <NAME> で Secret として設定する。
 
-# 共有パスワードの SHA-256 ハッシュ（小文字16進64文字）。
+# 共有パスワードの PBKDF2 ハッシュ。
+# 形式: pbkdf2$<反復回数>$<salt16進>$<ハッシュ16進>
 # 生成方法: npm run hash-password -- "your-password"
 APP_PASSWORD_HASH=
 
 # セッション Cookie の署名に使うシークレット。
 # 生成方法の例: openssl rand -hex 32
 SESSION_SECRET=
+
+# 任意: /api/* へのアクセスを許可するIPのリスト（カンマ区切り、CIDR可、IPv4/IPv6対応）。
+# 未設定または空なら制限なし。設定例:
+# ALLOWED_IPS=203.0.113.5,2001:db8::/32

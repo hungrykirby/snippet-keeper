@@ -1,10 +1,5 @@
 import type { Env } from '../_lib/env';
-import {
-  buildSessionCookie,
-  createSessionToken,
-  sha256Hex,
-  timingSafeEqualHex,
-} from '../_lib/auth';
+import { buildSessionCookie, createSessionToken, verifyPassword } from '../_lib/auth';
 import { errorJson, json, readJsonBody } from '../_lib/http';
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
@@ -15,9 +10,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     return errorJson(400, 'password を指定してください');
   }
 
-  const hash = await sha256Hex(password);
-  const expected = env.APP_PASSWORD_HASH.trim().toLowerCase();
-  if (!timingSafeEqualHex(hash, expected)) {
+  const verified = await verifyPassword(password, env.APP_PASSWORD_HASH);
+  if (!verified) {
     // 総当たり対策としてわずかに待つ。
     await new Promise((resolve) => setTimeout(resolve, 300));
     return errorJson(401, 'パスワードが正しくありません');

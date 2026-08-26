@@ -11,7 +11,8 @@ Cloudflare Pages + Pages Functions + D1 で動作します。モバイルファ�
 - タグ付けとAND絞り込み、お気に入り
 - 一覧・詳細からのワンタップコピー（Clipboard API + フォールバック実装）
 - JSONエクスポート／インポート（マージ・全置換）
-- 共有パスワード1つによる認証（セッションCookie）
+- 共有パスワード1つによる認証（PBKDF2ハッシュ + セッションCookie）
+- 任意で有効化できるAPIのIP制限（`ALLOWED_IPS`）
 - 検索エンジンにインデックスさせない設定（robots.txt / meta / X-Robots-Tag）
 
 ## 技術構成
@@ -48,6 +49,15 @@ npx wrangler d1 create snippet-keeper
 
 出力された `database_id` を `wrangler.toml` の `REPLACE_WITH_YOUR_DATABASE_ID` に設定します。
 
+**実際の `database_id` はコミットしないでください**（このリポジトリはパブリック公開前提のため、アカウント内の識別子を露出させない方針です）。ローカルの作業ツリー上でのみ書き換えて使います。誤コミットを防ぎたい場合は次のコマンドで変更をGitの追跡対象から外せます。
+
+```sh
+git update-index --skip-worktree wrangler.toml
+
+# 解除する場合
+git update-index --no-skip-worktree wrangler.toml
+```
+
 ### 3. マイグレーションの適用
 
 ```sh
@@ -64,13 +74,15 @@ npm run db:migrate:remote
 
 | 変数 | 内容 |
 | --- | --- |
-| `APP_PASSWORD_HASH` | 共有パスワードの SHA-256 ハッシュ（16進小文字） |
+| `APP_PASSWORD_HASH` | 共有パスワードの PBKDF2 ハッシュ（`npm run hash-password` の出力をそのまま設定） |
 | `SESSION_SECRET` | セッションCookie署名用のランダム文字列 |
+| `ALLOWED_IPS` | 任意。設定すると `/api/*` を指定IPからのみに制限（後述の「セキュリティ」参照） |
 
 初回パスワード設定の手順:
 
 ```sh
-# 1. パスワードのハッシュを生成する（出力された64文字を控える）
+# 1. パスワードのハッシュを生成する
+#    pbkdf2$100000$...$... 形式の1行が出力されるので、それを丸ごと控える
 npm run hash-password -- "your-password"
 
 # 2. セッションシークレットを生成する
@@ -112,9 +124,11 @@ npm run deploy
 
 1. リポジトリをGitHub等にpushし、CloudflareダッシュボードでPagesプロジェクトを作成
 2. ビルド設定: ビルドコマンド `npm run build`、出力ディレクトリ `dist`
-3. Settings > Functions > D1 database bindings で `DB` に作成したデータベースを割り当て（`wrangler.toml` がリポジトリにあれば自動で読み込まれます）
+3. D1バインディング `DB` の設定。リポジトリの `wrangler.toml` が優先されるため、Git連携では実際の `database_id` をコミットする必要があります
 4. Secret（`APP_PASSWORD_HASH` / `SESSION_SECRET`）を設定
 5. リモートD1へマイグレーションを適用（`npm run db:migrate:remote`）
+
+パブリックリポジトリで `database_id` を公開したくない場合は、Git連携ではなくCLIデプロイ（`npm run deploy`。`wrangler.toml` の実IDはローカルのみで保持）を推奨します。
 
 ## スクリプト一覧
 
@@ -149,6 +163,14 @@ npm run deploy
 
 - 副本文・種別のUI上の表示名は、既定値を `src/app-config.ts` で定義しており、アプリの設定画面から端末ごとに上書きできます。
 - 検索のdebounce時間や1ページの件数も `src/app-config.ts` にあります。
+
+## セキュリティ
+
+- パスワードは PBKDF2-SHA256（既定10万回反復・ランダムsalt）でハッシュ化して比較します。ハッシュの生成は `npm run hash-password` を使ってください。
+- `/api/login` へのレート制限はアプリ側では実装していません。必要な場合は Cloudflare 側の Rate Limiting Rules で対応してください。
+- `ALLOWED_IPS` を設定すると、`/api/*` 全体（ログイン含む）が許可リスト内のIPからのみアクセス可能になります。カンマ区切りでIPまたはCIDRを指定でき、IPv4/IPv6両対応です（例: `203.0.113.5,2001:db8::/32`）。未設定なら制限なし。
+  - 対象はAPIのみで、静的アセット（アプリのHTML/JS）は制限されません。データはすべてAPI側にあるため実用上はこれで足ります。サイト全体を制限したい場合は Cloudflare Access（Zero Trust）の利用を検討してください。
+  - 自宅回線のIPは変わることがあります。締め出された場合はSecretから `ALLOWED_IPS` を削除（または更新）してください。
 
 ## 将来の拡張について
 

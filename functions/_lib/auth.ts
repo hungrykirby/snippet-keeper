@@ -7,9 +7,43 @@ export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
 
 const encoder = new TextEncoder();
 
-export async function sha256Hex(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', encoder.encode(text));
-  return toHex(digest);
+// パスワードは PBKDF2-SHA256 でハッシュ化して比較する。
+// APP_PASSWORD_HASH の形式: pbkdf2$<反復回数>$<salt16進>$<ハッシュ16進>
+// （scripts/hash-password.mjs で生成する）
+interface PasswordHashParts {
+  iterations: number;
+  saltHex: string;
+  hashHex: string;
+}
+
+export function parsePasswordHash(stored: string): PasswordHashParts | null {
+  const parts = stored.trim().toLowerCase().split('$');
+  if (parts.length !== 4 || parts[0] !== 'pbkdf2') return null;
+  const iterations = Number(parts[1]);
+  if (!Number.isInteger(iterations) || iterations < 1_000 || iterations > 10_000_000) return null;
+  if (!/^(?:[0-9a-f]{2}){8,}$/.test(parts[2])) return null;
+  if (!/^[0-9a-f]{64}$/.test(parts[3])) return null;
+  return { iterations, saltHex: parts[2], hashHex: parts[3] };
+}
+
+export async function verifyPassword(password: string, stored: string): Promise<boolean> {
+  const parsed = parsePasswordHash(stored);
+  if (parsed === null) return false;
+  const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', hash: 'SHA-256', salt: hexToBytes(parsed.saltHex), iterations: parsed.iterations },
+    key,
+    256,
+  );
+  return timingSafeEqualHex(toHex(bits), parsed.hashHex);
+}
+
+function hexToBytes(hex: string): Uint8Array {
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < bytes.length; i++) {
+    bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return bytes;
 }
 
 async function hmacHex(secret: string, message: string): Promise<string> {
