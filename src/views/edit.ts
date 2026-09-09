@@ -106,6 +106,13 @@ export async function renderEdit(app: HTMLElement, id: number | null): Promise<v
   renderSuggestions();
 
   const saveButton = h('button', { class: 'button button-primary action-bar-button', type: 'submit' }, '保存');
+  // キーボード表示中は下部バーが隠れる環境があるため、ヘッダーにも保存を置く。
+  const headerSaveButton = h('button', { class: 'button button-primary header-save', type: 'submit' }, '保存');
+
+  function setSaving(saving: boolean): void {
+    saveButton.disabled = saving;
+    headerSaveButton.disabled = saving;
+  }
 
   const form = h(
     'form',
@@ -142,14 +149,14 @@ export async function renderEdit(app: HTMLElement, id: number | null): Promise<v
       favorite: favoriteCheckbox.checked,
       tags: [...selectedTags],
     };
-    saveButton.disabled = true;
+    setSaving(true);
     void (async () => {
       try {
         const saved = await repository.save(input, id ?? undefined);
         showToast('保存しました');
         location.hash = `#/entry/${saved.id}`;
       } catch (error) {
-        saveButton.disabled = false;
+        setSaving(false);
         if (error instanceof UnauthorizedError) {
           location.hash = '#/login';
           return;
@@ -167,15 +174,16 @@ export async function renderEdit(app: HTMLElement, id: number | null): Promise<v
       { class: 'app-header' },
       h('a', { class: 'header-link', href: backHref }, '← 戻る'),
       h('h1', { class: 'app-title' }, id === null ? '新規作成' : '編集'),
-      h('span', { class: 'header-spacer' }),
+      headerSaveButton,
     ),
     h('main', { class: 'screen screen-with-action-bar' }, form),
     h('div', { class: 'action-bar' }, h('a', { class: 'button action-bar-button', href: backHref }, 'キャンセル'), saveButton),
   );
 
-  // 保存ボタンはフォーム外（アクションバー）にあるため、フォームと関連付ける。
+  // 保存ボタンはフォーム外（ヘッダー・アクションバー）にあるため、フォームと関連付ける。
   form.id = 'entry-form';
   saveButton.setAttribute('form', 'entry-form');
+  headerSaveButton.setAttribute('form', 'entry-form');
 }
 
 function field(labelText: string, control: HTMLElement, required = false): HTMLElement {
