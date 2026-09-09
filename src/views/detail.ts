@@ -4,6 +4,7 @@ import { getLabels } from '../app-config';
 import { copyTextWithFeedback } from '../clipboard';
 import { h } from '../dom';
 import { showToast } from '../toast';
+import { sectionHeader } from './section';
 
 function toInput(entry: Entry): EntryInput {
   return {
@@ -105,17 +106,22 @@ export async function renderDetail(app: HTMLElement, id: number): Promise<void> 
         entry.tags.map((tag) => h('span', { class: 'tag-badge' }, tag)),
       ),
       h('p', { class: 'detail-dates' }, `更新: ${formatDate(entry.updated_at)} / 作成: ${formatDate(entry.created_at)}`),
-      h('section', null, h('h2', { class: 'section-label' }, '主本文'), h('pre', { class: 'text-block mono' }, entry.body)),
+      h(
+        'section',
+        null,
+        sectionHeader('主本文', { text: entry.body, label: '主本文' }),
+        h('pre', { class: 'text-block mono' }, entry.body),
+      ),
       secondaryBody !== ''
         ? h(
             'section',
             null,
-            h('h2', { class: 'section-label' }, labels.secondaryBody),
+            sectionHeader(labels.secondaryBody, { text: secondaryBody, label: labels.secondaryBody }),
             h('pre', { class: 'text-block mono' }, secondaryBody),
           )
         : null,
       entry.memo !== null && entry.memo !== ''
-        ? h('section', null, h('h2', { class: 'section-label' }, 'メモ'), h('div', { class: 'text-block memo-block' }, entry.memo))
+        ? h('section', null, sectionHeader('メモ'), h('div', { class: 'text-block memo-block' }, entry.memo))
         : null,
       h('div', { class: 'detail-footer' }, deleteButton),
     ),

@@ -7,10 +7,11 @@ Cloudflare Pages + Pages Functions + D1 で動作します。モバイルファ�
 ## 主な機能
 
 - エントリ（タイトル・主本文・副本文・メモ・種別）のCRUD
+- 共通パーツ（名前・本文・メモ・分類）のCRUD。「sweat, sweaty」のようにセットで貼り付ける再利用断片を、一覧のタブから切り替えて管理
 - FTS5（trigramトークナイザ）による日本語対応の全文検索
-- タグ付けとAND絞り込み、お気に入り
+- タグ付けとAND絞り込み、パーツの分類絞り込み、お気に入り
 - 一覧・詳細からのワンタップコピー（Clipboard API + フォールバック実装）
-- JSONエクスポート／インポート（マージ・全置換）
+- JSONエクスポート／インポート（マージ・全置換。エントリとパーツの両方を含む）
 - 共有パスワード1つによる認証（PBKDF2ハッシュ + セッションCookie）
 - 任意で有効化できるAPIのIP制限（`ALLOWED_IPS`）
 - 検索エンジンにインデックスさせない設定（robots.txt / meta / X-Robots-Tag）
@@ -154,8 +155,14 @@ npm run deploy
 | PUT | `/api/entries/:id` | 更新 |
 | DELETE | `/api/entries/:id` | 削除 |
 | GET | `/api/tags` | タグ一覧（使用件数付き） |
-| GET | `/api/export` | 全データをJSONで出力 |
-| POST | `/api/import` | JSON取り込み（`mode`: `merge` / `replace`） |
+| GET | `/api/snippets` | パーツ一覧。`q`（全文検索）/ `kind` / `favorite` / `limit` / `offset` |
+| GET | `/api/snippets/:id` | パーツ詳細 |
+| POST | `/api/snippets` | パーツ新規作成 |
+| PUT | `/api/snippets/:id` | パーツ更新 |
+| DELETE | `/api/snippets/:id` | パーツ削除 |
+| GET | `/api/snippet-kinds` | パーツの分類一覧（使用件数付き） |
+| GET | `/api/export` | 全データ（エントリ + パーツ）をJSONで出力 |
+| POST | `/api/import` | JSON取り込み（`mode`: `merge` / `replace`）。ファイルに存在するセクションだけを対象にする |
 | POST | `/api/login` | パスワード検証、セッションCookie発行 |
 | POST | `/api/logout` | セッションCookie破棄 |
 

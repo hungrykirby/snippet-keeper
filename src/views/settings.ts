@@ -20,7 +20,9 @@ export async function renderSettings(app: HTMLElement): Promise<void> {
         anchor.download = `snippet-keeper-export-${new Date().toISOString().slice(0, 10)}.json`;
         anchor.click();
         URL.revokeObjectURL(url);
-        showToast(`${data.entries.length}件をエクスポートしました`);
+        const entryCount = (data.entries ?? []).length;
+        const snippetCount = (data.snippets ?? []).length;
+        showToast(`エントリ${entryCount}件・パーツ${snippetCount}件をエクスポートしました`);
       } catch (error) {
         if (error instanceof UnauthorizedError) {
           location.hash = '#/login';
@@ -43,7 +45,10 @@ export async function renderSettings(app: HTMLElement): Promise<void> {
       return;
     }
     const mode: ImportMode = replaceRadio.checked ? 'replace' : 'merge';
-    if (mode === 'replace' && !window.confirm('既存の全データを削除してから取り込みます。よろしいですか？')) {
+    if (
+      mode === 'replace' &&
+      !window.confirm('ファイルに含まれる種類（エントリ/パーツ）の既存データを削除してから取り込みます。よろしいですか？')
+    ) {
       return;
     }
     void (async () => {
@@ -52,7 +57,7 @@ export async function renderSettings(app: HTMLElement): Promise<void> {
         const text = await file.text();
         const data = JSON.parse(text) as ExportData;
         const imported = await importData(mode, data);
-        showToast(`${imported}件をインポートしました`);
+        showToast(`エントリ${imported.entries}件・パーツ${imported.snippets}件をインポートしました`);
       } catch (error) {
         if (error instanceof UnauthorizedError) {
           location.hash = '#/login';

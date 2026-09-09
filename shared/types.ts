@@ -44,14 +44,63 @@ export interface TagWithCount {
   count: number;
 }
 
+// 共通パーツ（snippet）: 別のプロンプトへ貼り付ける再利用テキスト断片。
+// entries と似た構造だが副本文は持たず、タグの代わりに kind（自由入力の分類）を持つ。
+export interface Snippet {
+  id: number;
+  name: string;
+  body: string;
+  memo: string | null;
+  kind: string | null;
+  favorite: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SnippetInput {
+  name: string;
+  body: string;
+  memo?: string | null;
+  kind?: string | null;
+  favorite?: boolean;
+}
+
+export interface SnippetListParams {
+  q?: string;
+  kind?: string;
+  favorite?: boolean;
+  limit?: number;
+  offset?: number;
+}
+
+export interface SnippetListResult {
+  items: Snippet[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface KindWithCount {
+  kind: string;
+  count: number;
+}
+
 export interface ExportedEntry extends Omit<Entry, 'id'> {
   id?: number;
 }
 
+export interface ExportedSnippet extends Omit<Snippet, 'id'> {
+  id?: number;
+}
+
+// version 1 は entries のみ、version 2 で snippets が加わった。
+// インポートは両バージョンを受け付け、ファイルに存在するセクションだけを
+// 取り込む（全置換でも、無いセクションのデータには手を付けない）。
 export interface ExportData {
-  version: 1;
+  version: 1 | 2;
   exported_at: string;
-  entries: ExportedEntry[];
+  entries?: ExportedEntry[];
+  snippets?: ExportedSnippet[];
 }
 
 export type ImportMode = 'merge' | 'replace';
@@ -70,4 +119,12 @@ export interface EntryRepository {
   save(input: EntryInput, id?: number): Promise<Entry>;
   delete(id: number): Promise<void>;
   search(query: string, params?: ListParams): Promise<EntryListResult>;
+}
+
+export interface SnippetRepository {
+  list(params: SnippetListParams): Promise<SnippetListResult>;
+  get(id: number): Promise<Snippet | null>;
+  save(input: SnippetInput, id?: number): Promise<Snippet>;
+  delete(id: number): Promise<void>;
+  search(query: string, params?: SnippetListParams): Promise<SnippetListResult>;
 }

@@ -110,6 +110,12 @@ a {
   width: 44px;
 }
 
+/* ヘッダー右上の保存ボタン（キーボード表示中でも届く位置） */
+.header-save {
+  padding: 4px 18px;
+  flex-shrink: 0;
+}
+
 /* 画面共通 */
 .screen {
   max-width: 720px;
@@ -126,6 +132,25 @@ a {
   font-size: 0.85rem;
   font-weight: 700;
   color: var(--color-text-muted);
+}
+
+/* 詳細画面のセクション見出し（右側にコピーボタン） */
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 16px 0 6px;
+}
+
+.section-header .section-label {
+  margin: 0;
+}
+
+.section-copy {
+  padding: 4px 14px;
+  font-size: 0.85rem;
+  color: var(--color-primary);
 }
 
 .error-message {
@@ -179,6 +204,32 @@ a {
 
 .favorite-button {
   color: var(--color-star);
+}
+
+/* エントリ / パーツの切り替えタブ */
+.tab-bar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.tab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.tab-active {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-primary-text);
 }
 
 /* 検索・チップ */

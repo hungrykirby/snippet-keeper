@@ -6,6 +6,9 @@ import { renderEdit } from './views/edit';
 import { renderList } from './views/list';
 import { renderLogin } from './views/login';
 import { renderSettings } from './views/settings';
+import { renderSnippetDetail } from './views/snippet-detail';
+import { renderSnippetEdit } from './views/snippet-edit';
+import { renderSnippetList } from './views/snippet-list';
 
 const app = document.getElementById('app');
 if (!app) throw new Error('#app が見つかりません');
@@ -14,6 +17,8 @@ async function renderRoute(): Promise<void> {
   const hash = location.hash === '' ? '#/' : location.hash;
   const detailMatch = /^#\/entry\/(\d+)$/.exec(hash);
   const editMatch = /^#\/edit\/(\d+)$/.exec(hash);
+  const snippetDetailMatch = /^#\/snippets\/(\d+)$/.exec(hash);
+  const snippetEditMatch = /^#\/snippets\/(\d+)\/edit$/.exec(hash);
   try {
     if (hash === '#/') {
       await renderList(app!);
@@ -23,6 +28,14 @@ async function renderRoute(): Promise<void> {
       await renderDetail(app!, Number(detailMatch[1]));
     } else if (editMatch) {
       await renderEdit(app!, Number(editMatch[1]));
+    } else if (hash === '#/snippets') {
+      await renderSnippetList(app!);
+    } else if (hash === '#/snippets/new') {
+      await renderSnippetEdit(app!, null);
+    } else if (snippetEditMatch) {
+      await renderSnippetEdit(app!, Number(snippetEditMatch[1]));
+    } else if (snippetDetailMatch) {
+      await renderSnippetDetail(app!, Number(snippetDetailMatch[1]));
     } else if (hash === '#/settings') {
       await renderSettings(app!);
     } else if (hash === '#/login') {

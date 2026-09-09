@@ -4,6 +4,7 @@ import { appConfig } from '../app-config';
 import { copyTextWithFeedback } from '../clipboard';
 import { h } from '../dom';
 import { showToast } from '../toast';
+import { renderTabs } from './tabs';
 
 // 絞り込み状態はモジュールに保持し、詳細画面から戻ったときに復元する。
 const state = {
@@ -156,6 +157,7 @@ export async function renderList(app: HTMLElement): Promise<void> {
     h(
       'main',
       { class: 'screen' },
+      renderTabs('entries'),
       h('div', { class: 'search-area' }, searchInput),
       tagRow,
       statusEl,

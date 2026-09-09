@@ -3,9 +3,16 @@ import type {
   EntryInput,
   EntryListResult,
   EntryRepository,
-  ExportData,
+  ExportedEntry,
+  ExportedSnippet,
   ImportMode,
+  KindWithCount,
   ListParams,
+  Snippet,
+  SnippetInput,
+  SnippetListParams,
+  SnippetListResult,
+  SnippetRepository,
   TagWithCount,
 } from '../../shared/types';
 
@@ -148,13 +155,12 @@ export class D1EntryRepository implements EntryRepository {
     return rows.results;
   }
 
-  async exportAll(): Promise<ExportData> {
+  async exportEntries(): Promise<Entry[]> {
     const rows = await this.db.prepare('SELECT * FROM entries ORDER BY id ASC').all<EntryRow>();
-    const entries = await this.attachTags(rows.results);
-    return { version: 1, exported_at: new Date().toISOString(), entries };
+    return this.attachTags(rows.results);
   }
 
-  async importAll(mode: ImportMode, data: ExportData): Promise<number> {
+  async importEntries(mode: ImportMode, entries: ExportedEntry[]): Promise<number> {
     if (mode === 'replace') {
       await this.db.batch([
         this.db.prepare('DELETE FROM entry_tags'),
@@ -163,7 +169,7 @@ export class D1EntryRepository implements EntryRepository {
       ]);
     }
     let imported = 0;
-    for (const entry of data.entries) {
+    for (const entry of entries) {
       // replace は元の id を維持し、merge は新規 id で追加する。
       const keepId = mode === 'replace' && entry.id !== undefined;
       let entryId: number;
@@ -300,6 +306,197 @@ function buildFilters(params: ListParams): { where: string; bindings: unknown[] 
 
   if (params.favorite) {
     conditions.push('e.favorite = 1');
+  }
+
+  return {
+    where: conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '',
+    bindings,
+  };
+}
+
+interface SnippetRow {
+  id: number;
+  name: string;
+  body: string;
+  memo: string | null;
+  kind: string | null;
+  favorite: number;
+  created_at: string;
+  updated_at: string;
+}
+
+function rowToSnippet(row: SnippetRow): Snippet {
+  return {
+    id: row.id,
+    name: row.name,
+    body: row.body,
+    memo: row.memo,
+    kind: row.kind,
+    favorite: row.favorite === 1,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
+}
+
+// SnippetRepository の D1 実装。共通パーツのデータアクセスはこのクラス経由で行う。
+export class D1SnippetRepository implements SnippetRepository {
+  constructor(private readonly db: D1Database) {}
+
+  async list(params: SnippetListParams): Promise<SnippetListResult> {
+    const limit = Math.min(Math.max(params.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT);
+    const offset = Math.max(params.offset ?? 0, 0);
+    const { where, bindings } = buildSnippetFilters(params);
+
+    const countRow = await this.db
+      .prepare(`SELECT COUNT(*) AS c FROM snippets s ${where}`)
+      .bind(...bindings)
+      .first<{ c: number }>();
+    const rows = await this.db
+      .prepare(`SELECT s.* FROM snippets s ${where} ORDER BY s.updated_at DESC, s.id DESC LIMIT ? OFFSET ?`)
+      .bind(...bindings, limit, offset)
+      .all<SnippetRow>();
+
+    return { items: rows.results.map(rowToSnippet), total: countRow?.c ?? 0, limit, offset };
+  }
+
+  async search(query: string, params: SnippetListParams = {}): Promise<SnippetListResult> {
+    return this.list({ ...params, q: query });
+  }
+
+  async get(id: number): Promise<Snippet | null> {
+    const row = await this.db.prepare('SELECT * FROM snippets WHERE id = ?').bind(id).first<SnippetRow>();
+    return row ? rowToSnippet(row) : null;
+  }
+
+  async save(input: SnippetInput, id?: number): Promise<Snippet> {
+    const now = new Date().toISOString();
+    let snippetId: number;
+    if (id === undefined) {
+      const result = await this.db
+        .prepare(
+          `INSERT INTO snippets (name, body, memo, kind, favorite, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(input.name, input.body, input.memo ?? null, input.kind ?? null, input.favorite ? 1 : 0, now, now)
+        .run();
+      snippetId = Number(result.meta.last_row_id);
+    } else {
+      const result = await this.db
+        .prepare(
+          `UPDATE snippets SET name = ?, body = ?, memo = ?, kind = ?, favorite = ?, updated_at = ?
+           WHERE id = ?`,
+        )
+        .bind(input.name, input.body, input.memo ?? null, input.kind ?? null, input.favorite ? 1 : 0, now, id)
+        .run();
+      if ((result.meta.changes ?? 0) === 0) throw new NotFoundError();
+      snippetId = id;
+    }
+    const saved = await this.get(snippetId);
+    if (!saved) throw new Error('保存したパーツの取得に失敗しました');
+    return saved;
+  }
+
+  async delete(id: number): Promise<void> {
+    const result = await this.db.prepare('DELETE FROM snippets WHERE id = ?').bind(id).run();
+    if ((result.meta.changes ?? 0) === 0) throw new NotFoundError();
+  }
+
+  async listKinds(): Promise<KindWithCount[]> {
+    const rows = await this.db
+      .prepare(
+        `SELECT kind, COUNT(*) AS count
+         FROM snippets
+         WHERE kind IS NOT NULL AND kind != ''
+         GROUP BY kind
+         ORDER BY count DESC, kind ASC`,
+      )
+      .all<KindWithCount>();
+    return rows.results;
+  }
+
+  async exportSnippets(): Promise<Snippet[]> {
+    const rows = await this.db.prepare('SELECT * FROM snippets ORDER BY id ASC').all<SnippetRow>();
+    return rows.results.map(rowToSnippet);
+  }
+
+  async importSnippets(mode: ImportMode, snippets: ExportedSnippet[]): Promise<number> {
+    if (mode === 'replace') {
+      await this.db.prepare('DELETE FROM snippets').run();
+    }
+    let imported = 0;
+    for (const snippet of snippets) {
+      // replace は元の id を維持し、merge は新規 id で追加する（entries と同じ方針）。
+      const keepId = mode === 'replace' && snippet.id !== undefined;
+      if (keepId) {
+        await this.db
+          .prepare(
+            `INSERT INTO snippets (id, name, body, memo, kind, favorite, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(
+            snippet.id,
+            snippet.name,
+            snippet.body,
+            snippet.memo,
+            snippet.kind,
+            snippet.favorite ? 1 : 0,
+            snippet.created_at,
+            snippet.updated_at,
+          )
+          .run();
+      } else {
+        await this.db
+          .prepare(
+            `INSERT INTO snippets (name, body, memo, kind, favorite, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(
+            snippet.name,
+            snippet.body,
+            snippet.memo,
+            snippet.kind,
+            snippet.favorite ? 1 : 0,
+            snippet.created_at,
+            snippet.updated_at,
+          )
+          .run();
+      }
+      imported++;
+    }
+    return imported;
+  }
+}
+
+function buildSnippetFilters(params: SnippetListParams): { where: string; bindings: unknown[] } {
+  const conditions: string[] = [];
+  const bindings: unknown[] = [];
+
+  const q = params.q?.trim() ?? '';
+  if (q !== '') {
+    // entries と同じ方針: 3文字以上のトークンは FTS、2文字以下は LIKE で検索する。
+    const tokens = q.split(/\s+/).filter((token) => token !== '');
+    const ftsTokens = tokens.filter((token) => [...token].length >= 3);
+    const likeTokens = tokens.filter((token) => [...token].length < 3);
+    if (ftsTokens.length > 0) {
+      const match = ftsTokens.map((token) => `"${token.replaceAll('"', '""')}"`).join(' AND ');
+      conditions.push('s.id IN (SELECT rowid FROM snippets_fts WHERE snippets_fts MATCH ?)');
+      bindings.push(match);
+    }
+    for (const token of likeTokens) {
+      const like = `%${escapeLike(token)}%`;
+      conditions.push("(s.name LIKE ? ESCAPE '\\' OR s.body LIKE ? ESCAPE '\\' OR s.memo LIKE ? ESCAPE '\\')");
+      bindings.push(like, like, like);
+    }
+  }
+
+  const kind = params.kind?.trim() ?? '';
+  if (kind !== '') {
+    conditions.push('s.kind = ?');
+    bindings.push(kind);
+  }
+
+  if (params.favorite) {
+    conditions.push('s.favorite = 1');
   }
 
   return {

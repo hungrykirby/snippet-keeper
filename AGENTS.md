@@ -20,7 +20,10 @@
 
 ## 概要
 
-長文テキストとメモをセットで保存・検索し、ワンタップでクリップボードにコピーする個人用 PWA。
+長文テキストとメモをセットで保存・検索し、ワンタップでクリップボードにコピーする個人用 PWA。2種類のデータを扱う:
+
+- **エントリ（entries）** … 主本文 + 副本文 + メモ + タグ。メインのコンテンツ
+- **パーツ（snippets）** … 「sweat, sweaty」のようにセットで別のプロンプトへ貼り付ける再利用断片。副本文なし・タグの代わりに kind（自由入力の分類）を1つ持つ。一覧はタブで切り替える
 
 ## 技術スタック
 
@@ -57,14 +60,16 @@ npm run hash-password -- "パスワード"  # APP_PASSWORD_HASH 用の PBKDF2 �
 - `functions/` — Cloudflare Pages Functions（workers-types）。`functions/api/` のファイルパスがそのまま API ルートになる。
 - `shared/` — 両方から import される共有型。両環境で動くコードのみ置く。
 
-### EntryRepository による抽象化（必須の設計方針）
+### Repository による抽象化（必須の設計方針）
 
-データアクセスは `shared/types.ts` の `EntryRepository` インターフェースに統一する。実装は2つ:
+データアクセスは `shared/types.ts` の `EntryRepository` / `SnippetRepository` インターフェースに統一する。実装は各2つ:
 
-- サーバ側: `D1EntryRepository`（`functions/_lib/repository.ts`）— SQL はすべてここに集約
-- クライアント側: `HttpEntryRepository`（`src/api.ts`）— `/api/*` を呼ぶアダプタ
+- サーバ側: `D1EntryRepository` / `D1SnippetRepository`（`functions/_lib/repository.ts`）— SQL はすべてここに集約
+- クライアント側: `HttpEntryRepository` / `HttpSnippetRepository`（`src/api.ts`）— `/api/*` を呼ぶアダプタ
 
 将来 IndexedDB アダプタへ差し替える想定のため、画面や API ハンドラから直接 SQL / fetch を書かず、必ずこのインターフェース経由にする。
+
+パーツの分類一覧は `/api/snippet-kinds`（`/api/snippets/:id` とのルート衝突を避けた独立パス）。エクスポート JSON は version 2（entries + snippets）で、インポートは version 1（entries のみ）も受け付け、ファイルに存在するセクションだけを置換・追加する。
 
 ### 認証
 
@@ -72,11 +77,11 @@ npm run hash-password -- "パスワード"  # APP_PASSWORD_HASH 用の PBKDF2 �
 
 ### 全文検索（FTS5 + trigram）
 
-`migrations/0001_init.sql` で `entries_fts` を external content テーブルとして作成し、INSERT/UPDATE/DELETE トリガで `entries` と同期している。**`entries` の検索対象カラムを変更する場合は FTS テーブルとトリガも合わせて更新すること。** trigram トークナイザは3文字未満にマッチしないため、`repository.ts` の `buildFilters` は3文字以上のトークンを FTS、2文字以下を LIKE で検索する。
+`entries_fts`（`migrations/0001_init.sql`）と `snippets_fts`（`migrations/0002_snippets.sql`）を external content テーブルとして作成し、INSERT/UPDATE/DELETE トリガで元テーブルと同期している。**検索対象カラムを変更する場合は FTS テーブルとトリガも合わせて更新すること。** trigram トークナイザは3文字未満にマッチしないため、`repository.ts` の `buildFilters` / `buildSnippetFilters` は3文字以上のトークンを FTS、2文字以下を LIKE で検索する。
 
 ### フロントエンド
 
-- `src/main.ts` のハッシュルーター（`#/`, `#/new`, `#/entry/:id`, `#/edit/:id`, `#/settings`, `#/login`）が `src/views/` の各 render 関数を `#app` に描画する。
+- `src/main.ts` のハッシュルーター（エントリ: `#/`, `#/new`, `#/entry/:id`, `#/edit/:id` ／ パーツ: `#/snippets`, `#/snippets/new`, `#/snippets/:id`, `#/snippets/:id/edit` ／ 共通: `#/settings`, `#/login`）が `src/views/` の各 render 関数を `#app` に描画する。一覧のタブ切り替えは `src/views/tabs.ts`。
 - DOM は `src/dom.ts` の `h()` ヘルパーで構築する。ユーザー入力は textContent 経由でのみ描画し、innerHTML は使わない（XSS 対策）。
 - `secondary_body` / `variant` の表示ラベル、検索 debounce、ページサイズは `src/app-config.ts` に集約。ラベルは設定画面から localStorage で上書き可能。
 - Service Worker（`public/sw.js`）は静的アセットのみキャッシュし、API レスポンスはキャッシュしない。

@@ -1,4 +1,11 @@
-import type { EntryInput, ExportData, ExportedEntry, ImportMode } from '../../shared/types';
+import type {
+  EntryInput,
+  ExportData,
+  ExportedEntry,
+  ExportedSnippet,
+  ImportMode,
+  SnippetInput,
+} from '../../shared/types';
 
 const MAX_TEXT_LENGTH = 200_000;
 const MAX_TITLE_LENGTH = 500;
@@ -58,6 +65,40 @@ export function parseEntryInput(body: unknown): EntryInput {
   };
 }
 
+export function parseSnippetInput(body: unknown): SnippetInput {
+  if (typeof body !== 'object' || body === null) {
+    throw new ValidationError('リクエストボディが不正です');
+  }
+  const record = body as Record<string, unknown>;
+
+  if (typeof record.name !== 'string' || record.name.trim() === '') {
+    throw new ValidationError('name は必須です');
+  }
+  if (record.name.length > MAX_TITLE_LENGTH) throw new ValidationError('name が長すぎます');
+  if (typeof record.body !== 'string' || record.body === '') {
+    throw new ValidationError('body は必須です');
+  }
+  if (record.body.length > MAX_TEXT_LENGTH) throw new ValidationError('body が長すぎます');
+
+  return {
+    name: record.name.trim(),
+    body: record.body,
+    memo: optionalText(record.memo, 'memo'),
+    kind: optionalText(record.kind, 'kind', MAX_TAG_LENGTH),
+    favorite: record.favorite === true || record.favorite === 1,
+  };
+}
+
+function parseImportedId(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : undefined;
+}
+
+function parseImportedDate(value: unknown): string | undefined {
+  return typeof value === 'string' && value !== '' ? value : undefined;
+}
+
+// エクスポートJSONの取り込み。version 1（entries のみ）と version 2
+// （entries + snippets）の両方を受け付ける。
 export function parseImportRequest(body: unknown): { mode: ImportMode; data: ExportData } {
   if (typeof body !== 'object' || body === null) {
     throw new ValidationError('リクエストボディが不正です');
@@ -68,22 +109,32 @@ export function parseImportRequest(body: unknown): { mode: ImportMode; data: Exp
     throw new ValidationError('mode は merge または replace を指定してください');
   }
   const data = record.data;
-  if (typeof data !== 'object' || data === null || !Array.isArray((data as Record<string, unknown>).entries)) {
-    throw new ValidationError('data.entries が見つかりません');
+  if (typeof data !== 'object' || data === null) {
+    throw new ValidationError('data が不正です');
   }
-  const rawEntries = (data as { entries: unknown[] }).entries;
-  const entries: ExportedEntry[] = rawEntries.map((raw, index) => {
+  const dataRecord = data as Record<string, unknown>;
+  const hasEntries = dataRecord.entries !== undefined;
+  const hasSnippets = dataRecord.snippets !== undefined;
+  if (!hasEntries && !hasSnippets) {
+    throw new ValidationError('data.entries も data.snippets も見つかりません');
+  }
+  if (hasEntries && !Array.isArray(dataRecord.entries)) {
+    throw new ValidationError('data.entries は配列で指定してください');
+  }
+  if (hasSnippets && !Array.isArray(dataRecord.snippets)) {
+    throw new ValidationError('data.snippets は配列で指定してください');
+  }
+  const now = new Date().toISOString();
+
+  const entries: ExportedEntry[] = (hasEntries ? (dataRecord.entries as unknown[]) : []).map((raw, index) => {
     if (typeof raw !== 'object' || raw === null) {
       throw new ValidationError(`entries[${index}] が不正です`);
     }
     const input = parseEntryInput(raw);
     const rec = raw as Record<string, unknown>;
-    const id = typeof rec.id === 'number' && Number.isInteger(rec.id) && rec.id > 0 ? rec.id : undefined;
-    const createdAt = typeof rec.created_at === 'string' && rec.created_at !== '' ? rec.created_at : undefined;
-    const updatedAt = typeof rec.updated_at === 'string' && rec.updated_at !== '' ? rec.updated_at : undefined;
-    const now = new Date().toISOString();
+    const createdAt = parseImportedDate(rec.created_at);
     return {
-      id,
+      id: parseImportedId(rec.id),
       title: input.title,
       body: input.body,
       secondary_body: input.secondary_body ?? null,
@@ -91,12 +142,37 @@ export function parseImportRequest(body: unknown): { mode: ImportMode; data: Exp
       variant: input.variant ?? null,
       favorite: input.favorite === true,
       created_at: createdAt ?? now,
-      updated_at: updatedAt ?? createdAt ?? now,
+      updated_at: parseImportedDate(rec.updated_at) ?? createdAt ?? now,
       tags: input.tags ?? [],
     };
   });
+
+  const snippets: ExportedSnippet[] = (hasSnippets ? (dataRecord.snippets as unknown[]) : []).map((raw, index) => {
+    if (typeof raw !== 'object' || raw === null) {
+      throw new ValidationError(`snippets[${index}] が不正です`);
+    }
+    const input = parseSnippetInput(raw);
+    const rec = raw as Record<string, unknown>;
+    const createdAt = parseImportedDate(rec.created_at);
+    return {
+      id: parseImportedId(rec.id),
+      name: input.name,
+      body: input.body,
+      memo: input.memo ?? null,
+      kind: input.kind ?? null,
+      favorite: input.favorite === true,
+      created_at: createdAt ?? now,
+      updated_at: parseImportedDate(rec.updated_at) ?? createdAt ?? now,
+    };
+  });
+
   return {
     mode,
-    data: { version: 1, exported_at: new Date().toISOString(), entries },
+    data: {
+      version: 2,
+      exported_at: now,
+      entries: hasEntries ? entries : undefined,
+      snippets: hasSnippets ? snippets : undefined,
+    },
   };
 }
