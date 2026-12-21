@@ -88,13 +88,14 @@
 
 ### snippets（フェーズ2）
 
-> **実装済み（2026-09-09）。** 実際のスキーマは entries に寄せて `memo` と `favorite` を追加した（`migrations/0002_snippets.sql`）。副本文は持たない。UI上の呼称は「パーツ」で、一覧はエントリとタブで切り替える。
+> **実装済み（2026-09-09）。** 実際のスキーマは entries に寄せて `memo` と `favorite` を追加した（`migrations/0002_snippets.sql`）。副本文は当初持たせていなかったが、2026-12-21 に `secondary_body` として追加した（`migrations/0003_snippets_secondary_body.sql`）。表示ラベルは entries の副本文と共通。UI上の呼称は「パーツ」で、一覧はエントリとタブで切り替える。
 
 | カラム | 型 | 説明 |
 | --- | --- | --- |
 | `id` | INTEGER | PK |
 | `name` | TEXT | 断片の名前 |
 | `body` | TEXT | 再利用するテキスト断片 |
+| `secondary_body` | TEXT | 副本文。NULL可（2026-12-21 追加） |
 | `memo` | TEXT | 自由記述メモ（実装時に追加） |
 | `kind` | TEXT | 分類（自由入力） |
 | `favorite` | INTEGER | 0/1（実装時に追加） |

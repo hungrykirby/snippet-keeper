@@ -23,7 +23,7 @@
 長文テキストとメモをセットで保存・検索し、ワンタップでクリップボードにコピーする個人用 PWA。2種類のデータを扱う:
 
 - **エントリ（entries）** … 主本文 + 副本文 + メモ + タグ。メインのコンテンツ
-- **パーツ（snippets）** … 「sweat, sweaty」のようにセットで別のプロンプトへ貼り付ける再利用断片。副本文なし・タグの代わりに kind（自由入力の分類）を1つ持つ。一覧はタブで切り替える
+- **パーツ（snippets）** … 「sweat, sweaty」のようにセットで別のプロンプトへ貼り付ける再利用断片。本文 + 副本文 + メモを持ち、タグの代わりに kind（自由入力の分類）を1つ持つ。一覧はタブで切り替える
 
 ## 技術スタック
 
@@ -77,7 +77,7 @@ npm run hash-password -- "パスワード"  # APP_PASSWORD_HASH 用の PBKDF2 �
 
 ### 全文検索（FTS5 + trigram）
 
-`entries_fts`（`migrations/0001_init.sql`）と `snippets_fts`（`migrations/0002_snippets.sql`）を external content テーブルとして作成し、INSERT/UPDATE/DELETE トリガで元テーブルと同期している。**検索対象カラムを変更する場合は FTS テーブルとトリガも合わせて更新すること。** trigram トークナイザは3文字未満にマッチしないため、`repository.ts` の `buildFilters` / `buildSnippetFilters` は3文字以上のトークンを FTS、2文字以下を LIKE で検索する。
+`entries_fts`（`migrations/0001_init.sql`）と `snippets_fts`（`migrations/0002_snippets.sql` で作成、`migrations/0003_snippets_secondary_body.sql` で副本文を加えて再作成）を external content テーブルとして作成し、INSERT/UPDATE/DELETE トリガで元テーブルと同期している。**検索対象カラムを変更する場合は FTS テーブルとトリガも合わせて更新すること。** trigram トークナイザは3文字未満にマッチしないため、`repository.ts` の `buildFilters` / `buildSnippetFilters` は3文字以上のトークンを FTS、2文字以下を LIKE で検索する。
 
 ### フロントエンド
 
