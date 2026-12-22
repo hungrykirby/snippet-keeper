@@ -40,6 +40,11 @@
   box-sizing: border-box;
 }
 
+/* .button などの display 指定に打ち消されないよう、hidden 属性を常に優先する。 */
+[hidden] {
+  display: none !important;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
 }

@@ -83,6 +83,7 @@ export function parseSnippetInput(body: unknown): SnippetInput {
   return {
     name: record.name.trim(),
     body: record.body,
+    secondary_body: optionalText(record.secondary_body, 'secondary_body'),
     memo: optionalText(record.memo, 'memo'),
     kind: optionalText(record.kind, 'kind', MAX_TAG_LENGTH),
     favorite: record.favorite === true || record.favorite === 1,
@@ -158,6 +159,7 @@ export function parseImportRequest(body: unknown): { mode: ImportMode; data: Exp
       id: parseImportedId(rec.id),
       name: input.name,
       body: input.body,
+      secondary_body: input.secondary_body ?? null,
       memo: input.memo ?? null,
       kind: input.kind ?? null,
       favorite: input.favorite === true,

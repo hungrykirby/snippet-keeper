@@ -1,5 +1,6 @@
 import type { SnippetInput } from '../../shared/types';
 import { ApiError, UnauthorizedError, fetchKinds, snippetRepository } from '../api';
+import { getLabels } from '../app-config';
 import { h } from '../dom';
 import { showToast } from '../toast';
 
@@ -23,8 +24,11 @@ export async function renderSnippetEdit(app: HTMLElement, id: number | null): Pr
     return;
   }
 
+  const labels = getLabels();
+
   const nameInput = h('input', { class: 'field-input', type: 'text', value: snippet?.name ?? '', autocomplete: 'off' });
   const bodyTextarea = h('textarea', { class: 'field-textarea mono', value: snippet?.body ?? '' });
+  const secondaryTextarea = h('textarea', { class: 'field-textarea mono', value: snippet?.secondary_body ?? '' });
   const memoTextarea = h('textarea', { class: 'field-textarea', value: snippet?.memo ?? '' });
   const kindInput = h('input', {
     class: 'field-input',
@@ -78,6 +82,7 @@ export async function renderSnippetEdit(app: HTMLElement, id: number | null): Pr
     { class: 'edit-form', novalidate: true },
     field('名前', nameInput, true),
     field('本文', bodyTextarea, true),
+    field(labels.secondaryBody, secondaryTextarea),
     field('メモ', memoTextarea),
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, '分類'), kindInput, kindSuggestionsEl),
     h('label', { class: 'favorite-field' }, favoriteCheckbox, ' お気に入り'),
@@ -100,6 +105,7 @@ export async function renderSnippetEdit(app: HTMLElement, id: number | null): Pr
     const input: SnippetInput = {
       name,
       body,
+      secondary_body: secondaryTextarea.value === '' ? null : secondaryTextarea.value,
       memo: memoTextarea.value === '' ? null : memoTextarea.value,
       kind: kindInput.value.trim() === '' ? null : kindInput.value.trim(),
       favorite: favoriteCheckbox.checked,

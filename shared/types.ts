@@ -45,11 +45,12 @@ export interface TagWithCount {
 }
 
 // 共通パーツ（snippet）: 別のプロンプトへ貼り付ける再利用テキスト断片。
-// entries と似た構造だが副本文は持たず、タグの代わりに kind（自由入力の分類）を持つ。
+// entries と似た構造だが、タグの代わりに kind（自由入力の分類）を持つ。
 export interface Snippet {
   id: number;
   name: string;
   body: string;
+  secondary_body: string | null;
   memo: string | null;
   kind: string | null;
   favorite: boolean;
@@ -60,6 +61,7 @@ export interface Snippet {
 export interface SnippetInput {
   name: string;
   body: string;
+  secondary_body?: string | null;
   memo?: string | null;
   kind?: string | null;
   favorite?: boolean;

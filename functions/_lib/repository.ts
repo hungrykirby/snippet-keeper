@@ -318,6 +318,7 @@ interface SnippetRow {
   id: number;
   name: string;
   body: string;
+  secondary_body: string | null;
   memo: string | null;
   kind: string | null;
   favorite: number;
@@ -330,6 +331,7 @@ function rowToSnippet(row: SnippetRow): Snippet {
     id: row.id,
     name: row.name,
     body: row.body,
+    secondary_body: row.secondary_body,
     memo: row.memo,
     kind: row.kind,
     favorite: row.favorite === 1,
@@ -374,19 +376,37 @@ export class D1SnippetRepository implements SnippetRepository {
     if (id === undefined) {
       const result = await this.db
         .prepare(
-          `INSERT INTO snippets (name, body, memo, kind, favorite, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO snippets (name, body, secondary_body, memo, kind, favorite, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         )
-        .bind(input.name, input.body, input.memo ?? null, input.kind ?? null, input.favorite ? 1 : 0, now, now)
+        .bind(
+          input.name,
+          input.body,
+          input.secondary_body ?? null,
+          input.memo ?? null,
+          input.kind ?? null,
+          input.favorite ? 1 : 0,
+          now,
+          now,
+        )
         .run();
       snippetId = Number(result.meta.last_row_id);
     } else {
       const result = await this.db
         .prepare(
-          `UPDATE snippets SET name = ?, body = ?, memo = ?, kind = ?, favorite = ?, updated_at = ?
+          `UPDATE snippets SET name = ?, body = ?, secondary_body = ?, memo = ?, kind = ?, favorite = ?, updated_at = ?
            WHERE id = ?`,
         )
-        .bind(input.name, input.body, input.memo ?? null, input.kind ?? null, input.favorite ? 1 : 0, now, id)
+        .bind(
+          input.name,
+          input.body,
+          input.secondary_body ?? null,
+          input.memo ?? null,
+          input.kind ?? null,
+          input.favorite ? 1 : 0,
+          now,
+          id,
+        )
         .run();
       if ((result.meta.changes ?? 0) === 0) throw new NotFoundError();
       snippetId = id;
@@ -430,13 +450,14 @@ export class D1SnippetRepository implements SnippetRepository {
       if (keepId) {
         await this.db
           .prepare(
-            `INSERT INTO snippets (id, name, body, memo, kind, favorite, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO snippets (id, name, body, secondary_body, memo, kind, favorite, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .bind(
             snippet.id,
             snippet.name,
             snippet.body,
+            snippet.secondary_body,
             snippet.memo,
             snippet.kind,
             snippet.favorite ? 1 : 0,
@@ -447,12 +468,13 @@ export class D1SnippetRepository implements SnippetRepository {
       } else {
         await this.db
           .prepare(
-            `INSERT INTO snippets (name, body, memo, kind, favorite, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO snippets (name, body, secondary_body, memo, kind, favorite, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .bind(
             snippet.name,
             snippet.body,
+            snippet.secondary_body,
             snippet.memo,
             snippet.kind,
             snippet.favorite ? 1 : 0,
@@ -484,8 +506,10 @@ function buildSnippetFilters(params: SnippetListParams): { where: string; bindin
     }
     for (const token of likeTokens) {
       const like = `%${escapeLike(token)}%`;
-      conditions.push("(s.name LIKE ? ESCAPE '\\' OR s.body LIKE ? ESCAPE '\\' OR s.memo LIKE ? ESCAPE '\\')");
-      bindings.push(like, like, like);
+      conditions.push(
+        "(s.name LIKE ? ESCAPE '\\' OR s.body LIKE ? ESCAPE '\\' OR s.secondary_body LIKE ? ESCAPE '\\' OR s.memo LIKE ? ESCAPE '\\')",
+      );
+      bindings.push(like, like, like, like);
     }
   }
 
